@@ -2,36 +2,37 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## What this is
+## Repository layout
 
-`defi-anabolik-app.html` is a single, self-contained workout-tracking web app (Turkish UI) for a 12-week training program. It has **no build step, no dependencies, and no tests** — inline CSS and vanilla JS in one file. To run it, open the file in a browser (or `open defi-anabolik-app.html` on macOS). All persistence is client-side via `localStorage`; there is no backend.
+- **`defi-anabolik/`** — the real app. An installable iOS PWA (training log) deployed to GitHub Pages. This is what you work on.
+- **`base-app/defi-anabolik-app.html`** — the original single-file prototype the PWA was built from. Kept for reference; the program/form-cue data was ported verbatim into `defi-anabolik/js/data.js`. Don't edit it expecting changes to reach the app.
+- **`.github/workflows/pages.yml`** — deploys `defi-anabolik/` (as the site root) to GitHub Pages on every push to `main` that touches `defi-anabolik/**`.
 
-## Architecture
+**Live URL:** https://salimtutuncu.github.io/training-program/ — UI is Turkish, single user, all data is on-device.
 
-Everything lives in `defi-anabolik-app.html`. The app is **data-driven**: two large literal objects define all content, and a set of render functions paint the DOM from them plus `localStorage` state. There is no framework — DOM is rebuilt with `innerHTML` on every state change via `renderAll()` / `renderExercises()`.
+## Running & deploying
 
-The three pillars:
+No build step, no dependencies, no tests. It's vanilla HTML/CSS/JS served statically.
 
-- **`CUES`** (`<script>` ~line 101) — dictionary keyed by exercise name. Each value holds form tips (`f`), common mistakes (`m`), tempo/breathing note (`t`), and optional blurb (`b`). To add form guidance for an exercise, add a key here. Keys must exactly match the exercise names used in `PROGRAM`.
-- **`PROGRAM`** (~line 172) — the program itself: phases (`haz`, `f1`, `f2`, `f3`) → days → exercises. Each exercise is a `[name, reps, youtubeId]` tuple. The reps string (e.g. `"3 x 8-12"`) is parsed by `setCount()` to decide how many set-input rows to render. A `youtubeId` starting with `shorts/` is expanded differently by the `YT()` helper.
-- **Render functions** — `renderPhases`, `renderDays`, `renderMeta`, `renderExercises`, `renderSets`, `renderForm`. `renderAll()` calls them in order.
+- **Local dev:** `python3 -m http.server 4173 --directory defi-anabolik` then open `http://localhost:4173`. A real server (not `file://`) is required — the service worker and IndexedDB need a secure context, and `localhost` counts as one.
+- **Deploy:** push to `main`. The workflow publishes automatically. iOS will only "Add to Home Screen" as an installable PWA over HTTPS, which the Pages URL provides.
+- **Bump `VERSION` in `defi-anabolik/sw.js`** when you change cached app-shell files, or the service worker will keep serving stale assets after deploy.
 
-### Superset convention
+## Architecture (`defi-anabolik/`)
 
-Exercise names prefixed `SS-A:` / `SS-B:` (Phase III) are supersets. The prefix is detected by regex, stripped via `cleanName()` for CUES lookup and display, but the **raw prefixed name is kept as the storage/DOM key** so paired SS-A/SS-B exercises stay distinct. When touching name handling, preserve the raw-name-as-key / clean-name-for-lookup split.
+Plain global-script modules loaded in dependency order by `index.html` (no bundler, no ES modules) — `data → store → charts → ui → program/history/profile/dashboard → app`. Each view module is an IIFE exposing a small API (e.g. `Program.render()`); `app.js` is the shell/router that swaps the active tab into `<main id="view">` and drives the bottom tab bar.
 
-### Persistence model
+State and persistence live in **`store.js`**:
+- A single global `State` object holds `settings`, the in-progress `active` workout, all `logs`, and body `metrics`. Views read from `State` and re-render; there is no reactive framework — mutate state, then call the relevant `render()`.
+- Persistence is **IndexedDB** (`Store` IIFE) with three stores: `kv` (settings + the active workout), `logs` (one record per completed exercise, indexed by `exName`/`date`/`ts`), `metrics` (body measurements). `Store.init()` loads everything into `State` at startup.
+- **Logs are the source of truth for history.** A log record is committed/removed by `syncExerciseLog()` whenever an exercise's sets flip to all-done / not-all-done during an active workout. History views (`history.js`) and the dashboard are just different reads/aggregations of `State.logs` (see `sessionDates`, `historyForExercise`, `lastForExercise`, `bestSet`, `topSet`, `epley1RM`).
 
-All state is one `localStorage` object under key `defi_anabolik_v1`, held in memory as `DB` and flushed by `save()`. Composite string keys namespace the data:
+Key conventions carried over from the prototype (see `data.js`):
+- Exercises are `[rawName, reps, youtubeId]` tuples inside `PROGRAM[phase].days[i].ex`.
+- **Superset naming:** `SS-A:` / `SS-B:` prefixes mark supersets. `cleanName()` strips the prefix for display and `CUES` lookup, but the **raw prefixed name stays the key** for active-workout state and log IDs so paired exercises stay distinct. `program.js` `grouped()` re-pairs consecutive A/B into one rendered block.
+- `setCount(reps)` parses the leading `N x …` to decide how many set rows to render; `isMetric(reps)` detects time/step/distance exercises (`sn`/`adım`/`dk`) that have no kg input.
+- YouTube IDs may be plain or `shorts/<id>`; `YT_EMBED` plays them in-app via a `youtube-nocookie` iframe (`ui.js` `playVideo`) — never link out by default.
 
-- `cur|<phase>|<day>|<rawName>` — array of `{w, r}` (weight, reps) per set, currently entered.
-- `last|<phase>|<rawName>` — snapshot of the last completed session, shown as the "Geçen sefer" (last time) hint. Written only when an exercise is marked done (`toggleDone`).
-- `done|<phase>|<day>|<rawName>` — completion flag.
-- `__lastPhase` — restores the user's phase on reload (defaults to `f1`).
+`ui.js` provides shared primitives every view uses: `$`/`esc`/`el` DOM helpers, the bottom-sheet/modal (`openSheet`/`confirmSheet`), the in-app video player, toasts, haptics (`buzz`), and the `RestTimer`. `charts.js` renders dependency-free inline-SVG line charts and sparklines.
 
-`resetDay()` clears only `cur|` and `done|` keys for the current phase/day, deliberately preserving `last|` history.
-
-## Conventions
-
-- **UI text is Turkish** — keep new user-facing strings in Turkish to match.
-- When adding an exercise to `PROGRAM`, add a matching `CUES` entry under the cleaned (non-`SS-` prefixed) name, or form notes will silently render empty.
+Adding an exercise: append the tuple to the right day in `PROGRAM`, and add a matching `CUES` entry under its **cleaned** name (or form notes render empty). New body metrics: add to `METRIC_FIELDS` in `profile.js`.
