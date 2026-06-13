@@ -95,9 +95,16 @@ const App = (() => {
     checkReminder();
     maybeInstallHint();
 
-    // service worker
+    // service worker — auto-reload once when a new version takes control
     if('serviceWorker' in navigator){
-      try{ await navigator.serviceWorker.register('sw.js'); }catch(e){ /* file:// or unsupported */ }
+      let refreshing=false;
+      navigator.serviceWorker.addEventListener('controllerchange', ()=>{
+        if(refreshing) return; refreshing=true; window.location.reload();
+      });
+      try{
+        const reg=await navigator.serviceWorker.register('sw.js');
+        reg.update?.();
+      }catch(e){ /* file:// or unsupported */ }
     }
   }
 
