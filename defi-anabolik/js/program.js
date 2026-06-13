@@ -132,7 +132,7 @@ const Program = (() => {
     return `<div class="setrow${sv&&sv.done?' done':''}" data-i="${i}">
       <span class="setno">${i+1}</span>
       <div class="inp${metric?' hide-kg':''}">
-        <input type="number" inputmode="decimal" step="0.5" placeholder="kg" data-f="w" value="${sv&&sv.w!=null?sv.w:''}">
+        <input type="text" inputmode="decimal" enterkeyhint="done" placeholder="kg" data-f="w" value="${sv&&sv.w!=null?sv.w:''}">
       </div>
       <div class="inp">
         <input type="number" inputmode="numeric" placeholder="${metric?'sn/adım':'tekrar'}" data-f="r" value="${sv&&sv.r!=null?sv.r:''}">
@@ -170,7 +170,7 @@ const Program = (() => {
             ensureActive(s);
             const set=State.active.ex[raw].sets[i];
             const v=inp.value;
-            set[inp.dataset.f] = v===''?null:(inp.dataset.f==='w'?parseFloat(v):parseInt(v));
+            set[inp.dataset.f] = v===''?null:(inp.dataset.f==='w'?parseDec(v):parseInt(v));
             Store.saveActive();
           };
         });

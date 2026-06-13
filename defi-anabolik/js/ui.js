@@ -9,6 +9,8 @@ const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
 function el(html){ const t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstElementChild; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function fmtNum(n){ if(n==null||n==='') return '–'; return (Math.round(n*10)/10).toLocaleString('tr-TR'); }
+// parse a decimal that may use a comma separator (TR locale keypad) → number | null
+function parseDec(v){ if(v==null) return null; const s=String(v).trim().replace(',','.'); if(s==='') return null; const n=parseFloat(s); return isNaN(n)?null:n; }
 
 // ---------- haptics ----------
 function buzz(ms=20){ if(State.settings.vibrate && navigator.vibrate){ try{navigator.vibrate(ms);}catch(e){} } }

@@ -81,7 +81,7 @@ const Profile = (() => {
       <label class="fld"><span>Tarih</span><input type="date" id="m-date" value="${m.date}"></label>
       <div class="fld-grid">
         ${METRIC_FIELDS.map(f=>`<label class="fld"><span>${esc(f.label)} (${f.unit})</span>
-          <input type="number" inputmode="decimal" step="0.1" data-k="${f.k}" placeholder="–" value="${m[f.k]!=null?m[f.k]:''}"></label>`).join('')}
+          <input type="text" inputmode="decimal" data-k="${f.k}" placeholder="–" value="${m[f.k]!=null?m[f.k]:''}"></label>`).join('')}
       </div>
       <label class="fld"><span>Not</span><input type="text" id="m-note" placeholder="opsiyonel" value="${m.note?esc(m.note):''}"></label>
       <label class="fld photo-fld"><span>Fotoğraf</span>
@@ -101,7 +101,7 @@ const Profile = (() => {
       const rec={ id:'', date: form.querySelector('#m-date').value||todayStr(), ts:Date.now(), note:form.querySelector('#m-note').value.trim() };
       rec.id=rec.date;
       let any=false;
-      form.querySelectorAll('[data-k]').forEach(inp=>{ const v=inp.value; if(v!==''){ rec[inp.dataset.k]=parseFloat(v); any=true; } });
+      form.querySelectorAll('[data-k]').forEach(inp=>{ const n=parseDec(inp.value); if(n!=null){ rec[inp.dataset.k]=n; any=true; } });
       if(photoData){ rec.photo=photoData; any=true; }
       if(!any){ toast('En az bir değer gir'); return; }
       if(existing && existing.id!==rec.id) await Store.deleteMetric(existing.id);
