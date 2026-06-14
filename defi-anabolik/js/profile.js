@@ -165,12 +165,10 @@ const Profile = (() => {
   }
 
   async function exportData(){
-    const data=await Store.exportAll();
-    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob); const a=document.createElement('a');
-    a.href=url; a.download=`defi-anabolik-yedek-${todayStr()}.json`; a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-    toast('Yedek indirildi','ok');
+    const r=await backupNow();
+    if(r==='shared') toast('Yedek paylaşıldı','ok');
+    else if(r==='downloaded') toast('Yedek indirildi','ok');
+    else if(r==='error') toast('Yedek alınamadı');
   }
   async function importData(e){
     const f=e.target.files[0]; if(!f) return;

@@ -90,6 +90,34 @@ function confirmSheet(message, {okText='Evet', cancelText='Vazgeç', danger}={})
   });
 }
 
+// ---------- backup (share sheet on iOS, download fallback) ----------
+// Build the snapshot SYNCHRONOUSLY from in-memory State so navigator.share()
+// is the first await — iOS drops the user-gesture activation across any await.
+function backupJSON(){
+  const data = { app:'defi-anabolik', version:1, exportedAt:new Date().toISOString(),
+    settings:State.settings, active:State.active, logs:State.logs, metrics:State.metrics };
+  return JSON.stringify(data, null, 2);
+}
+// returns 'shared' | 'downloaded' | 'cancelled' | 'error'
+async function backupNow(){
+  const json = backupJSON();
+  const filename = `defi-anabolik-yedek-${todayStr()}.json`;
+  try{
+    const file = new File([json], filename, {type:'application/json'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({ files:[file], title:'DeFi Anabolik yedek' });
+      return 'shared';
+    }
+  }catch(e){ if(e && e.name==='AbortError') return 'cancelled'; /* else fall through to download */ }
+  try{
+    const blob=new Blob([json],{type:'application/json'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');
+    a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    return 'downloaded';
+  }catch(e){ return 'error'; }
+}
+
 // ============================================================
 //  Rest timer  (auto-starts after a set is ticked)
 // ============================================================

@@ -1,5 +1,5 @@
 /* DeFi Anabolik — service worker (offline app shell) */
-const VERSION = 'defi-v4';
+const VERSION = 'defi-v5';
 const CORE = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/data.js', './js/store.js', './js/charts.js', './js/ui.js',

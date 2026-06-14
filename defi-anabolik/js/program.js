@@ -249,16 +249,43 @@ const Program = (() => {
     render(); App.refreshChrome(); toast('Gün sıfırlandı');
   }
 
-  async function finishWorkout(){
+  function finishWorkout(){
     const a=State.active; if(!a) return;
     const day=PROGRAM[a.phase].days[a.dayIdx];
     let dc=0,vol=0; day.ex.forEach(r=>{ if(isExDone(r[0])){ dc++; vol+=logVolume({sets:a.ex[r[0]].sets}); } });
-    if(dc===0){ const ok=await confirmSheet('Hiç hareket tamamlanmadı. Yine de bitirelim mi?',{okText:'Bitir'}); if(!ok) return; }
-    else { const ok=await confirmSheet(`${dc} hareket · ${fmtNum(vol)} kg hacim kaydedildi. Antrenmanı bitirelim mi?`,{okText:'Bitir & Kaydet'}); if(!ok) return; }
+
+    if(dc===0){ // nothing logged → nothing to back up
+      confirmSheet('Hiç hareket tamamlanmadı. Yine de bitirelim mi?',{okText:'Bitir'})
+        .then(ok=>{ if(ok) doFinish('Antrenman kapatıldı'); });
+      return;
+    }
+
+    // auto-backup prompt: one tap saves a fresh snapshot via the share sheet
+    const foot=el(`<div class="btn-row" style="flex-direction:column;gap:8px">
+      <button class="btn solid wide" id="finBak">Bitir & Yedekle</button>
+      <button class="btn ghost wide" id="finOnly">Sadece bitir</button>
+    </div>`);
+    const sh=openSheet({
+      title:'Antrenman tamam 🔥',
+      body:`<p class="confirm-msg">${dc} hareket · ${fmtNum(vol)} kg hacim kaydedildi.<br><span class="muted">Verini yedekleyip güvene al — iCloud/Dosyalar'a kaydedebilirsin.</span></p>`,
+      footer:foot
+    });
+    // call backupNow() FIRST so navigator.share keeps the tap's user-gesture
+    foot.querySelector('#finBak').onclick=async()=>{
+      const r=await backupNow();
+      sh.close(); doFinish('Geçmişe kaydedildi 🔥');
+      if(r==='shared') toast('Yedek paylaşıldı ✓','ok');
+      else if(r==='downloaded') toast('Yedek indirildi ✓','ok');
+      else if(r==='error') toast('Yedek alınamadı — Ayarlar’dan tekrar dene');
+    };
+    foot.querySelector('#finOnly').onclick=()=>{ sh.close(); doFinish('Geçmişe kaydedildi 🔥'); };
+  }
+
+  async function doFinish(msg){
     await Store.clearActive();
-    RestTimer.stop();
-    toast('Aferin! Antrenman geçmişe kaydedildi 🔥','ok'); buzz([40,60,40]);
+    RestTimer.stop(); buzz([40,60,40]);
     App.go('history'); App.refreshChrome();
+    toast(msg,'ok');
   }
 
   return { render, sel };
